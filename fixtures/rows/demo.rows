@@ -1,0 +1,7 @@
+# missing temperature, country in set, pressure explicit zero
+country=1 pressure=0
+# explicit zero temperature, unknown country, missing pressure
+temperature=0 country=99
+# right numeric branch and missing category default-right
+temperature=2 pressure=8
+

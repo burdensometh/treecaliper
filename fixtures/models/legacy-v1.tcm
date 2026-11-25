@@ -1,0 +1,11 @@
+TREECALIPER 1
+REVISION legacy-v1
+BASE 1
+DICTIONARY 1
+FEATURE 1 signal NUM legacy_signal
+TREE old primary 1
+NODE 0 NUM 1 0 1 2
+LEAF 1 -2
+LEAF 2 3
+ENDTREE
+
