@@ -15,6 +15,11 @@ struct PathStep {
   bool present{false};
   double numeric{};
   std::int32_t category{};
+  // True when the categorical input carried a label the dictionary does not
+  // declare, so the step followed the node's unknown direction rather than
+  // matching a code. Missing inputs leave this false and `present` false.
+  bool unknown{false};
+  std::string category_label;
   bool went_left{false};
 };
 

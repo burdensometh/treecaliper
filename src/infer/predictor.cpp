@@ -11,6 +11,8 @@ bool decide(const CompiledNode& node, const FeatureValue* value, PathStep& step)
   step.feature_id = node.feature_id;
   step.split = node.split;
   step.present = value != nullptr;
+  // Absent and unknown are distinct inputs: missing follows the declared
+  // missing direction, an unresolved categorical label the unknown direction.
   if (!value) return node.missing == MissingDirection::Left;
   if (node.split == SplitKind::NumericLessEqual) {
     if (value->kind != FeatureKind::Numeric) throw std::invalid_argument("numeric node received categorical value");
@@ -19,6 +21,9 @@ bool decide(const CompiledNode& node, const FeatureValue* value, PathStep& step)
   }
   if (value->kind != FeatureKind::Categorical) throw std::invalid_argument("categorical node received numeric value");
   step.category = value->category;
+  step.unknown = value->unknown_category;
+  step.category_label = value->category_label;
+  if (value->unknown_category) return node.unknown == MissingDirection::Left;
   return std::binary_search(node.categories.begin(), node.categories.end(), value->category);
 }
 

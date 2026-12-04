@@ -15,6 +15,7 @@ struct CompiledNode {
   double threshold{};
   std::vector<std::int32_t> categories;
   MissingDirection missing{MissingDirection::Left};
+  MissingDirection unknown{MissingDirection::Right};
   std::uint32_t left{};
   std::uint32_t right{};
 };

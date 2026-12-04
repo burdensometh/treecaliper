@@ -25,8 +25,9 @@ TreeContribution interpret(const Tree& tree, const SparseRow& row, bool capture)
         step.numeric = value->numeric; left = value->numeric <= node.threshold;
       } else {
         if (value->kind != FeatureKind::Categorical) throw std::invalid_argument("reference type mismatch");
-        step.category = value->category;
-        left = std::find(node.categories.begin(), node.categories.end(), value->category) != node.categories.end();
+        step.category = value->category; step.unknown = value->unknown_category; step.category_label = value->category_label;
+        if (value->unknown_category) left = node.unknown == MissingDirection::Left;
+        else left = std::find(node.categories.begin(), node.categories.end(), value->category) != node.categories.end();
       }
     }
     step.went_left = left; if (capture) result.path.push_back(step); index = left ? node.left : node.right;

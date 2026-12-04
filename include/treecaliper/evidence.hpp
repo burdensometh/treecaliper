@@ -7,6 +7,9 @@
 namespace treecaliper {
 
 struct PathEvidence {
+  // Version 2 carries an optional per-step categorical identity (stable label
+  // plus an unknown flag). Older v2 payloads without those fields still parse
+  // and verify unchanged.
   std::uint32_t version{2};
   std::string row_key;
   std::string model_fingerprint;

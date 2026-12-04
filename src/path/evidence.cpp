@@ -27,10 +27,16 @@ std::string canonical_evidence(const PathEvidence& evidence, bool include_digest
   for (const auto& tree : evidence.trees) {
     out << "TREE " << tree.tree << ' ' << tree.group << ' ' << tree.leaf_id << ' '
         << std::setprecision(17) << tree.leaf_value << ' ' << tree.weight << ' ' << tree.contribution << '\n';
-    for (const auto& step : tree.path)
+    for (const auto& step : tree.path) {
       out << "STEP " << step.node_id << ' ' << step.feature_id << ' ' << to_string(step.split) << ' '
           << (step.present ? 1 : 0) << ' ' << std::setprecision(17) << step.numeric << ' '
-          << step.category << ' ' << (step.went_left ? 'L' : 'R') << '\n';
+          << step.category << ' ' << (step.went_left ? 'L' : 'R');
+      // Label identity is evidence: a label and a raw code that resolve to the
+      // same category are different inputs and must not share a digest.
+      if (!step.category_label.empty()) out << " LABEL " << step.category_label;
+      if (step.unknown) out << " UNKNOWN";
+      out << '\n';
+    }
   }
   if (include_digest) out << "DIGEST " << evidence.digest << '\n';
   return out.str();
@@ -61,6 +67,11 @@ Verification verify_evidence(const Predictor& predictor, const SparseRow& row, c
       const auto& x = a.path[j]; const auto& y = b.path[j];
       if (x.node_id != y.node_id || x.feature_id != y.feature_id || x.present != y.present || x.went_left != y.went_left)
         return {false, "path-mismatch", "path decision differs at tree " + std::to_string(i)};
+      // A mismatch in categorical identity means the recorded route was
+      // reached by a different kind of input (label vs code, or unknown vs
+      // missing) even if the leaf happened to coincide.
+      if (x.unknown != y.unknown || x.category_label != y.category_label)
+        return {false, "identity-mismatch", "path input identity differs at tree " + std::to_string(i)};
     }
   }
   return {true, "ok", "evidence matches independent execution of the compiled plan"};

@@ -47,7 +47,7 @@ CompiledModel Compiler::compile(const Ensemble& model) const {
     for (const auto& node : tree.nodes) {
       CompiledNode target{node.source_id, node.leaf, node.leaf_value, node.split,
                           node.feature_id, node.threshold, node.categories,
-                          node.missing, node.left, node.right};
+                          node.missing, node.unknown, node.left, node.right};
       if (target.split == SplitKind::CategoryIn) {
         std::sort(target.categories.begin(), target.categories.end());
         target.categories.erase(std::unique(target.categories.begin(), target.categories.end()), target.categories.end());
