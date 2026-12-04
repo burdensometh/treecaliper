@@ -1,0 +1,2 @@
+/usr/bin/ar qc libtreecaliper.a CMakeFiles/treecaliper.dir/src/model/model.cpp.o CMakeFiles/treecaliper.dir/src/feature/feature.cpp.o CMakeFiles/treecaliper.dir/src/feature/projection.cpp.o CMakeFiles/treecaliper.dir/src/compile/compiler.cpp.o CMakeFiles/treecaliper.dir/src/infer/predictor.cpp.o CMakeFiles/treecaliper.dir/src/path/evidence.cpp.o CMakeFiles/treecaliper.dir/src/reference/reference.cpp.o
+/usr/bin/ranlib libtreecaliper.a

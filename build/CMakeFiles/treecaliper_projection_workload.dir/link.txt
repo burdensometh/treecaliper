@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/treecaliper_projection_workload.dir/benchmarks/projection_workload.cpp.o -o treecaliper_projection_workload  libtreecaliper.a 

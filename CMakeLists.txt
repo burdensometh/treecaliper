@@ -4,7 +4,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(treecaliper
-  src/model/model.cpp src/feature/feature.cpp src/compile/compiler.cpp
+  src/model/model.cpp src/feature/feature.cpp src/feature/projection.cpp
+  src/compile/compiler.cpp
   src/infer/predictor.cpp src/path/evidence.cpp src/reference/reference.cpp)
 target_include_directories(treecaliper PUBLIC include)
 target_compile_options(treecaliper PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>)
@@ -17,4 +18,6 @@ target_compile_definitions(treecaliper_tests PRIVATE TREECALIPER_SOURCE_DIR="${C
 add_test(NAME treecaliper_tests COMMAND treecaliper_tests)
 add_executable(treecaliper_workload benchmarks/workload.cpp)
 target_link_libraries(treecaliper_workload PRIVATE treecaliper)
+add_executable(treecaliper_projection_workload benchmarks/projection_workload.cpp)
+target_link_libraries(treecaliper_projection_workload PRIVATE treecaliper)
 

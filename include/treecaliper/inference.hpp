@@ -1,6 +1,7 @@
 #pragma once
 #include "treecaliper/compiled.hpp"
 #include "treecaliper/feature.hpp"
+#include "treecaliper/projection.hpp"
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -46,9 +47,17 @@ class Predictor {
  public:
   explicit Predictor(CompiledModel model);
   const CompiledModel& model() const noexcept { return model_; }
+  // Sparse path: every split hashes into the row's unordered_map.
   Prediction predict(const SparseRow& row, const PredictOptions& options = {}) const;
   std::vector<Prediction> predict_batch(const std::vector<SparseRow>& rows,
                                         const PredictOptions& options = {}) const;
+  // Projected path: the row was converted once into the model's dense layout,
+  // so every split resolves by direct slot index. Layout generation and token
+  // are validated before execution.
+  Prediction predict_projected(const ProjectedRow& row,
+                               const PredictOptions& options = {}) const;
+  std::vector<Prediction> predict_batch_projected(const std::vector<ProjectedRow>& rows,
+                                                  const PredictOptions& options = {}) const;
  private:
   CompiledModel model_;
 };

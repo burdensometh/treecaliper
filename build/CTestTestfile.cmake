@@ -1,0 +1,8 @@
+# CMake generated Testfile for 
+# Source directory: /workspace/76-treecaliper-09
+# Build directory: /workspace/76-treecaliper-09/build
+# 
+# This file includes the relevant testing commands required for 
+# testing this directory and lists subdirectories to be tested as well.
+add_test([=[treecaliper_tests]=] "/workspace/76-treecaliper-09/build/treecaliper_tests")
+set_tests_properties([=[treecaliper_tests]=] PROPERTIES  _BACKTRACE_TRIPLES "/workspace/76-treecaliper-09/CMakeLists.txt;18;add_test;/workspace/76-treecaliper-09/CMakeLists.txt;0;")

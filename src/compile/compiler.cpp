@@ -36,6 +36,9 @@ CompiledModel Compiler::compile(const Ensemble& model) const {
   result.dictionary_generation = model.dictionary.generation();
   result.base_score = model.base_score;
   result.dictionary = model.dictionary;
+  // The projection covers exactly the features referenced by tree splits,
+  // regardless of how large the source feature dictionary is.
+  result.projection = FeatureProjection::build(model);
   result.trees.reserve(model.trees.size());
   for (const auto& tree : model.trees) {
     std::vector<unsigned char> state(tree.nodes.size());
@@ -46,8 +49,13 @@ CompiledModel Compiler::compile(const Ensemble& model) const {
     compiled.nodes.reserve(tree.nodes.size());
     for (const auto& node : tree.nodes) {
       CompiledNode target{node.source_id, node.leaf, node.leaf_value, node.split,
-                          node.feature_id, node.threshold, node.categories,
+                          node.feature_id, kInvalidSlot, node.threshold, node.categories,
                           node.missing, node.left, node.right};
+      if (!node.leaf) {
+        target.feature_slot = result.projection.slot_for(node.feature_id);
+        if (target.feature_slot == kInvalidSlot)
+          throw std::logic_error("split feature missing from compiled projection");
+      }
       if (target.split == SplitKind::CategoryIn) {
         std::sort(target.categories.begin(), target.categories.end());
         target.categories.erase(std::unique(target.categories.begin(), target.categories.end()), target.categories.end());

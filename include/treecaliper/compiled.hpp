@@ -1,5 +1,6 @@
 #pragma once
 #include "treecaliper/model.hpp"
+#include "treecaliper/projection.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -12,6 +13,8 @@ struct CompiledNode {
   double leaf_value{};
   SplitKind split{SplitKind::NumericLessEqual};
   std::uint32_t feature_id{};
+  // Dense slot into CompiledModel::projection; equals kInvalidSlot for leaves.
+  std::uint32_t feature_slot{kInvalidSlot};
   double threshold{};
   std::vector<std::int32_t> categories;
   MissingDirection missing{MissingDirection::Left};
@@ -33,6 +36,7 @@ struct CompiledModel {
   double base_score{};
   std::vector<CompiledTree> trees;
   FeatureDictionary dictionary;
+  FeatureProjection projection;
 };
 
 class Compiler {
