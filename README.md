@@ -15,7 +15,7 @@ ctest --test-dir build --output-on-failure
 ./build/treecaliper_workload fixtures/models/mixed-v2.tcm
 ```
 
-The model format is line oriented and intentionally deterministic. `TREECALIPER 1` represents the legacy numeric-only format whose omitted missing direction is left. Version 2 records dictionary generations, aliases, categorical sets and explicit missing directions. Rows use `name=value`; `?` means absent, while `name=0` is an explicit value.
+The model format is line oriented and intentionally deterministic. `TREECALIPER 1` represents the legacy numeric-only format whose omitted missing direction is left. Version 2 records dictionary generations, aliases, categorical sets and explicit missing directions, and writes decimal numbers with round-trip precision. Version 3 keeps the version 2 grammar but renders every floating-point scalar as a C99 hexadecimal floating literal (for example `0x1.999999999999ap-4`), so the exact binary64 bit pattern of each split threshold — including adjacent doubles, signed zero and subnormals — survives every save/reopen cycle unchanged. The reader accepts both decimal and hexadecimal numerals in every format, so v1 and v2 files keep loading and execute according to their actual text; rewrites normalize decimal values to the canonical representation of the target version. Model fingerprints are hashes of that canonical text, which makes them distinguish one-ULP threshold changes that move a boundary sample to another leaf while remaining stable when the same model is saved repeatedly. Compiled plans and path evidence bind to that fingerprint as their identity. Rows use `name=value`; `?` means absent, while `name=0` is an explicit value.
 
 ## Product boundaries
 

@@ -1,6 +1,8 @@
 #include "treecaliper/model.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <set>
@@ -44,13 +46,28 @@ std::string join_categories(const std::vector<std::int32_t>& values) {
   return out.str();
 }
 
+// Format 3 renders every floating-point scalar as a C99 hexadecimal floating
+// literal, so the exact binary64 bit pattern (including adjacent doubles and
+// signed zero) survives every write/reopen cycle. Formats 1 and 2 keep their
+// decimal text semantics but use enough digits for round-trip exactness.
+std::string format_double(double value, std::uint32_t version) {
+  std::ostringstream out;
+  if (version == 3) out << std::hexfloat << value;
+  else out << std::setprecision(17) << value;
+  return out.str();
+}
+
 double parse_double(const std::string& value, std::size_t line) {
-  std::size_t used = 0;
-  double result{};
-  try { result = std::stod(value, &used); }
-  catch (...) { throw std::runtime_error("line " + std::to_string(line) + ": invalid number " + value); }
-  if (used != value.size() || !std::isfinite(result))
-    throw std::runtime_error("line " + std::to_string(line) + ": non-finite or malformed number");
+  // strtod accepts both decimal and C99 hexadecimal floating literals. On
+  // glibc it sets ERANGE for the smallest subnormals even though the returned
+  // value is exact, so range is decided from the parsed result rather than
+  // errno; std::stod would turn that benign underflow into an exception.
+  errno = 0;
+  const char* begin = value.c_str();
+  char* end = nullptr;
+  const double result = std::strtod(begin, &end);
+  if (end == begin || end != begin + value.size() || !std::isfinite(result))
+    throw std::runtime_error("line " + std::to_string(line) + ": non-finite or malformed number " + value);
   return result;
 }
 
@@ -105,7 +122,8 @@ void FeatureDictionary::validate() const {
 }
 
 void Ensemble::validate() const {
-  if (format_version != 1 && format_version != 2) throw std::invalid_argument("unsupported model version");
+  if (format_version != 1 && format_version != 2 && format_version != 3)
+    throw std::invalid_argument("unsupported model version");
   if (!std::isfinite(base_score)) throw std::invalid_argument("base score is not finite");
   if (revision.empty()) throw std::invalid_argument("model revision is empty");
   dictionary.validate();
@@ -193,7 +211,9 @@ Ensemble parse_model(std::istream& input) {
         node.left = parse_u32(token[5], line_number);
         node.right = parse_u32(token[6], line_number);
       } else {
-        if (token.size() != 9) throw std::runtime_error("line " + std::to_string(line_number) + ": invalid v2 node");
+        if (version != 2 && version != 3)
+          throw std::runtime_error("line " + std::to_string(line_number) + ": unsupported model version");
+        if (token.size() != 9) throw std::runtime_error("line " + std::to_string(line_number) + ": invalid v2/v3 node");
         node.source_id = parse_u32(token[1], line_number);
         node.feature_id = parse_u32(token[3], line_number);
         node.missing = token[5] == "LEFT" ? MissingDirection::Left : token[5] == "RIGHT" ? MissingDirection::Right : throw std::runtime_error("invalid missing direction");
@@ -229,20 +249,23 @@ Ensemble load_model(const std::filesystem::path& path) {
 
 void write_model(const Ensemble& model, std::ostream& output) {
   model.validate();
-  output << "TREECALIPER " << model.format_version << '\n';
+  const auto version = model.format_version;
+  output << "TREECALIPER " << version << '\n';
   output << "REVISION " << model.revision << '\n';
-  output << "BASE " << std::setprecision(17) << model.base_score << '\n';
+  output << "BASE " << format_double(model.base_score, version) << '\n';
   output << "DICTIONARY " << model.dictionary.generation() << '\n';
   for (const auto& feature : model.dictionary.entries())
     output << "FEATURE " << feature.id << ' ' << feature.name << ' ' << (feature.kind == FeatureKind::Numeric ? "NUM" : "CAT") << ' ' << (feature.aliases.empty() ? "-" : join(feature.aliases, ',')) << '\n';
   for (const auto& tree : model.trees) {
-    output << "TREE " << tree.name << ' ' << tree.group << ' ' << std::setprecision(17) << tree.weight << '\n';
+    output << "TREE " << tree.name << ' ' << tree.group << ' ' << format_double(tree.weight, version) << '\n';
     for (const auto& node : tree.nodes) {
-      if (node.leaf) output << "LEAF " << node.source_id << ' ' << std::setprecision(17) << node.leaf_value << '\n';
-      else if (model.format_version == 1)
-        output << "NODE " << node.source_id << " NUM " << node.feature_id << ' ' << std::setprecision(17) << node.threshold << ' ' << node.left << ' ' << node.right << '\n';
+      if (node.leaf) output << "LEAF " << node.source_id << ' ' << format_double(node.leaf_value, version) << '\n';
+      else if (version == 1)
+        output << "NODE " << node.source_id << " NUM " << node.feature_id << ' ' << format_double(node.threshold, version) << ' ' << node.left << ' ' << node.right << '\n';
       else
-        output << "NODE " << node.source_id << ' ' << (node.split == SplitKind::NumericLessEqual ? "NUM" : "CAT") << ' ' << node.feature_id << ' ' << (node.split == SplitKind::NumericLessEqual ? std::to_string(node.threshold) : join_categories(node.categories)) << ' ' << to_string(node.missing) << ' ' << node.left << ' ' << node.right << " END\n";
+        output << "NODE " << node.source_id << ' ' << (node.split == SplitKind::NumericLessEqual ? "NUM" : "CAT") << ' ' << node.feature_id << ' '
+               << (node.split == SplitKind::NumericLessEqual ? format_double(node.threshold, version) : join_categories(node.categories))
+               << ' ' << to_string(node.missing) << ' ' << node.left << ' ' << node.right << " END\n";
     }
     output << "ENDTREE\n";
   }

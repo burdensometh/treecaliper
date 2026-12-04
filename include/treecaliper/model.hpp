@@ -59,7 +59,7 @@ struct Tree {
 };
 
 struct Ensemble {
-  std::uint32_t format_version{2};
+  std::uint32_t format_version{3};
   std::string revision{"unversioned"};
   double base_score{};
   FeatureDictionary dictionary;

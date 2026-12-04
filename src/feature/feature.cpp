@@ -1,6 +1,8 @@
 #include "treecaliper/feature.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
@@ -30,8 +32,14 @@ SparseRow parse_row(std::string_view text, const FeatureDictionary& dictionary, 
     if (value == "?" || value == "MISSING") continue;
     if (row.present(feature.id)) throw std::invalid_argument("duplicate feature in row: " + feature.name);
     if (feature.kind == FeatureKind::Numeric) {
-      std::size_t used{}; const double parsed = std::stod(value, &used);
-      if (used != value.size() || !std::isfinite(parsed)) throw std::invalid_argument("invalid numeric feature " + feature.name);
+      // strtod keeps the smallest subnormals exact instead of raising ERANGE
+      // the way std::stod does on glibc; validity is judged from the result.
+      errno = 0;
+      const char* begin = value.c_str();
+      char* end = nullptr;
+      const double parsed = std::strtod(begin, &end);
+      if (end == begin || end != begin + value.size() || !std::isfinite(parsed))
+        throw std::invalid_argument("invalid numeric feature " + feature.name);
       row.set_numeric(feature.id, parsed);
     } else {
       std::size_t used{}; const long parsed = std::stol(value, &used);
