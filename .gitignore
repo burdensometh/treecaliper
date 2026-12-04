@@ -1,0 +1,13 @@
+# CMake / build artifacts
+/build/
+/build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+treecaliper_cli
+treecaliper_tests
+treecaliper_repository_tests
+treecaliper_workload

@@ -18,3 +18,9 @@ add_test(NAME treecaliper_tests COMMAND treecaliper_tests)
 add_executable(treecaliper_workload benchmarks/workload.cpp)
 target_link_libraries(treecaliper_workload PRIVATE treecaliper)
 
+# Revision-pinned model repository native tests (header-only component).
+add_executable(treecaliper_repository_tests tests/test_repository.cpp)
+target_link_libraries(treecaliper_repository_tests PRIVATE treecaliper)
+target_compile_definitions(treecaliper_repository_tests PRIVATE TREECALIPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME treecaliper_repository_tests COMMAND treecaliper_repository_tests)
+
