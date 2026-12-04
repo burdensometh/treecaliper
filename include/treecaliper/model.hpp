@@ -28,6 +28,7 @@ class FeatureDictionary {
   const FeatureSpec& by_id(std::uint32_t id) const;
   const FeatureSpec& by_name(std::string_view name) const;
   bool contains_id(std::uint32_t id) const noexcept;
+  bool contains_name(std::string_view name) const;
   std::uint64_t generation() const noexcept { return generation_; }
   const std::vector<FeatureSpec>& entries() const noexcept { return entries_; }
   void validate() const;

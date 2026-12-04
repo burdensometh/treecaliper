@@ -98,6 +98,7 @@ const FeatureSpec& FeatureDictionary::by_name(std::string_view name) const {
 }
 
 bool FeatureDictionary::contains_id(std::uint32_t id) const noexcept { return ids_.contains(id); }
+bool FeatureDictionary::contains_name(std::string_view name) const { return names_.contains(std::string(name)); }
 
 void FeatureDictionary::validate() const {
   if (entries_.empty()) throw std::invalid_argument("feature dictionary is empty");

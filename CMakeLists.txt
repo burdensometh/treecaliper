@@ -5,7 +5,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(treecaliper
   src/model/model.cpp src/feature/feature.cpp src/compile/compiler.cpp
-  src/infer/predictor.cpp src/path/evidence.cpp src/reference/reference.cpp)
+  src/infer/predictor.cpp src/path/evidence.cpp src/reference/reference.cpp
+  src/diff/diff.cpp)
 target_include_directories(treecaliper PUBLIC include)
 target_compile_options(treecaliper PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>)
 add_executable(treecaliper_cli src/app/main.cpp)
