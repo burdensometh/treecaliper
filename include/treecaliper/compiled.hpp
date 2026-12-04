@@ -1,10 +1,20 @@
 #pragma once
 #include "treecaliper/model.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace treecaliper {
+
+// Conservative bounds on the contribution (weight * leaf_value) a tree can
+// produce.  Stored doubles are rounded outwards so every achievable
+// contribution satisfies min_contribution <= contribution <= max_contribution.
+struct ContributionBounds {
+  double min_contribution{};
+  double max_contribution{};
+};
 
 struct CompiledNode {
   std::uint32_t source_id{};
@@ -24,6 +34,11 @@ struct CompiledTree {
   std::string group;
   double weight{1.0};
   std::vector<CompiledNode> nodes;
+  // Conservative extrema of weight * leaf_value over every reachable leaf.
+  // Computed once at compile time; negative weights swap which leaf is
+  // minimal, so the scan must never assume a non-negative weight.
+  double min_contribution{};
+  double max_contribution{};
 };
 
 struct CompiledModel {
@@ -33,6 +48,14 @@ struct CompiledModel {
   double base_score{};
   std::vector<CompiledTree> trees;
   FeatureDictionary dictionary;
+  // Suffix bounds computed at compile time.  full_suffix_bounds[i] brackets
+  // the total contribution of trees [i, n).  group_suffix_bounds[g][i]
+  // brackets the same total restricted to trees whose group is g, so group
+  // filtering is accounted for instead of charging skipped trees against
+  // the remaining budget.  All bounds are rounded outwards, hence
+  // conservative under floating point.
+  std::vector<ContributionBounds> full_suffix_bounds;
+  std::unordered_map<std::string, std::vector<ContributionBounds>> group_suffix_bounds;
 };
 
 class Compiler {
