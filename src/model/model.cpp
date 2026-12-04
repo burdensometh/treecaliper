@@ -10,6 +10,8 @@
 namespace treecaliper {
 namespace {
 
+double parse_double(const std::string& value, std::size_t line);
+
 std::vector<std::string> words(const std::string& line) {
   std::istringstream in(line);
   std::vector<std::string> result;
@@ -26,11 +28,46 @@ std::vector<std::string> split(const std::string& text, char delimiter) {
   return result;
 }
 
+std::vector<std::string> split_values(const std::vector<std::string>& tokens, std::size_t start) {
+  std::vector<std::string> result;
+  for (std::size_t i = start; i < tokens.size(); ++i)
+    for (auto& part : split(tokens[i], ',')) result.push_back(std::move(part));
+  return result;
+}
+
+std::vector<double> parse_vector(const std::vector<std::string>& parts, std::size_t line) {
+  std::vector<double> result;
+  result.reserve(parts.size());
+  for (const auto& part : parts) result.push_back(parse_double(part, line));
+  return result;
+}
+
 std::string join(const std::vector<std::string>& values, char delimiter) {
   std::ostringstream out;
   for (std::size_t i = 0; i < values.size(); ++i) {
     if (i) out << delimiter;
     out << values[i];
+  }
+  return out.str();
+}
+
+std::string join_values(const std::vector<double>& values) {
+  std::ostringstream out;
+  out << std::setprecision(17);
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (i) out << ',';
+    out << values[i];
+  }
+  return out.str();
+}
+
+std::string join_dimensions(const std::vector<std::uint32_t>& values) {
+  std::vector<std::uint32_t> ordered = values;
+  std::sort(ordered.begin(), ordered.end());
+  std::ostringstream out;
+  for (std::size_t i = 0; i < ordered.size(); ++i) {
+    if (i) out << ',';
+    out << ordered[i];
   }
   return out.str();
 }
@@ -105,9 +142,32 @@ void FeatureDictionary::validate() const {
 }
 
 void Ensemble::validate() const {
-  if (format_version != 1 && format_version != 2) throw std::invalid_argument("unsupported model version");
-  if (!std::isfinite(base_score)) throw std::invalid_argument("base score is not finite");
+  if (format_version != 1 && format_version != 2 && format_version != 3)
+    throw std::invalid_argument("unsupported model version");
   if (revision.empty()) throw std::invalid_argument("model revision is empty");
+  if (format_version == 3 && targets.empty())
+    throw std::invalid_argument("multi-target model must declare at least one target");
+  if (format_version != 3 && !targets.empty())
+    throw std::invalid_argument("named targets require model version 3");
+  const std::size_t dimensions = this->dimensions();
+  std::set<std::string> target_names;
+  for (const auto& target : targets) {
+    if (target.empty()) throw std::invalid_argument("target name is empty");
+    if (target.find_first_of(" \t\r,") != std::string::npos)
+      throw std::invalid_argument("target name contains whitespace or delimiter: " + target);
+    if (!target_names.insert(target).second)
+      throw std::invalid_argument("duplicate target name " + target);
+  }
+  // A scalar model keeps the legacy implicit base of zero when BASE is absent;
+  // a multi-target model must declare a base value for every target.
+  if (base_scores.empty()) {
+    if (dimensions != 1)
+      throw std::invalid_argument("base vector is empty");
+  } else if (base_scores.size() != dimensions) {
+    throw std::invalid_argument("base vector length does not match declared targets");
+  }
+  for (const auto value : base_scores)
+    if (!std::isfinite(value)) throw std::invalid_argument("base score is not finite");
   dictionary.validate();
   if (trees.empty()) throw std::invalid_argument("ensemble has no trees");
   std::set<std::string> names;
@@ -115,14 +175,33 @@ void Ensemble::validate() const {
     if (tree.name.empty() || !names.insert(tree.name).second) throw std::invalid_argument("tree name is empty or duplicated");
     if (tree.group.empty()) throw std::invalid_argument("tree group is empty");
     if (!std::isfinite(tree.weight)) throw std::invalid_argument("tree weight is not finite");
+    if (format_version == 3) {
+      if (tree.dimensions.empty())
+        throw std::invalid_argument("tree " + tree.name + " declares no target dimensions");
+      std::set<std::uint32_t> seen;
+      for (const auto dimension : tree.dimensions) {
+        if (dimension >= dimensions)
+          throw std::invalid_argument("tree " + tree.name + " references an undeclared target dimension");
+        if (!seen.insert(dimension).second)
+          throw std::invalid_argument("tree " + tree.name + " repeats a target dimension");
+      }
+    } else if (!tree.dimensions.empty() &&
+               (tree.dimensions.size() != 1 || tree.dimensions.front() != 0)) {
+      throw std::invalid_argument("scalar model trees may only target the implicit dimension 0");
+    }
     if (tree.nodes.empty()) throw std::invalid_argument("tree has no nodes");
     for (std::size_t index = 0; index < tree.nodes.size(); ++index) {
       const auto& node = tree.nodes[index];
       if (node.source_id != index) throw std::invalid_argument("tree node ids must be dense and ordered");
       if (node.leaf) {
-        if (!std::isfinite(node.leaf_value)) throw std::invalid_argument("leaf value is not finite");
+        if (node.leaf_values.size() != dimensions)
+          throw std::invalid_argument("leaf vector length does not match declared targets");
+        for (const auto value : node.leaf_values)
+          if (!std::isfinite(value)) throw std::invalid_argument("leaf value is not finite");
         continue;
       }
+      if (!node.leaf_values.empty())
+        throw std::invalid_argument("non-leaf node carries a leaf vector");
       const auto& feature = dictionary.by_id(node.feature_id);
       if (node.left >= tree.nodes.size() || node.right >= tree.nodes.size())
         throw std::invalid_argument("node child is outside tree");
@@ -161,8 +240,22 @@ Ensemble parse_model(std::istream& input) {
     const auto& token = lines[i].second;
     const auto& op = token[0];
     if (op == "REVISION" && token.size() == 2) model.revision = token[1];
-    else if (op == "BASE" && token.size() == 2) model.base_score = parse_double(token[1], line_number);
-    else if (op == "DICTIONARY" && token.size() == 2) dictionary_generation = std::stoull(token[1]);
+    else if (op == "BASE" && token.size() >= 2) {
+      if (version == 3) {
+        model.base_scores = parse_vector(split_values(token, 1), line_number);
+      } else {
+        if (token.size() != 2) throw std::runtime_error("line " + std::to_string(line_number) + ": invalid base score");
+        model.base_scores = {parse_double(token[1], line_number)};
+      }
+    } else if (op == "TARGETS") {
+      if (version != 3 || token.size() < 2)
+        throw std::runtime_error("line " + std::to_string(line_number) + ": invalid target declaration");
+      if (!model.targets.empty())
+        throw std::runtime_error("line " + std::to_string(line_number) + ": duplicate target declaration");
+      for (std::size_t t = 1; t < token.size(); ++t) {
+        for (auto& name : split(token[t], ',')) model.targets.push_back(std::move(name));
+      }
+    } else if (op == "DICTIONARY" && token.size() == 2) dictionary_generation = std::stoull(token[1]);
     else if (op == "FEATURE" && token.size() == 5) {
       FeatureSpec feature;
       feature.id = parse_u32(token[1], line_number);
@@ -172,14 +265,28 @@ Ensemble parse_model(std::istream& input) {
       else throw std::runtime_error("line " + std::to_string(line_number) + ": unknown feature kind");
       feature.aliases = split(token[4], ',');
       features.push_back(std::move(feature));
-    } else if (op == "TREE" && token.size() == 4) {
+    } else if (op == "TREE") {
       if (current) throw std::runtime_error("line " + std::to_string(line_number) + ": nested tree");
-      current = Tree{token[1], token[2], parse_double(token[3], line_number), {}};
-    } else if (op == "LEAF" && token.size() == 3 && current) {
+      if (version == 1 || version == 2) {
+        if (token.size() != 4) throw std::runtime_error("line " + std::to_string(line_number) + ": invalid tree header");
+        current = Tree{token[1], token[2], {}, parse_double(token[3], line_number), {}};
+      } else {
+        if (token.size() != 5) throw std::runtime_error("line " + std::to_string(line_number) + ": invalid v3 tree header");
+        current = Tree{token[1], token[2], {}, parse_double(token[4], line_number), {}};
+        for (auto& part : split(token[3], ',')) current->dimensions.push_back(parse_u32(part, line_number));
+        // Ownership is recorded in canonical target order so a repackaged
+        // model is byte-for-byte stable regardless of input ordering.
+        std::sort(current->dimensions.begin(), current->dimensions.end());
+      }
+    } else if (op == "LEAF" && current && token.size() == 3) {
       Node node;
       node.source_id = parse_u32(token[1], line_number);
       node.leaf = true;
-      node.leaf_value = parse_double(token[2], line_number);
+      if (version == 3) {
+        node.leaf_values = parse_vector(split_values(token, 2), line_number);
+      } else {
+        node.leaf_values = {parse_double(token[2], line_number)};
+      }
       current->nodes.push_back(std::move(node));
     } else if (op == "NODE" && current) {
       Node node;
@@ -231,14 +338,25 @@ void write_model(const Ensemble& model, std::ostream& output) {
   model.validate();
   output << "TREECALIPER " << model.format_version << '\n';
   output << "REVISION " << model.revision << '\n';
-  output << "BASE " << std::setprecision(17) << model.base_score << '\n';
+  if (model.format_version == 3) {
+    output << "TARGETS " << join(model.targets, ',') << '\n';
+    output << "BASE " << join_values(model.base_scores) << '\n';
+  } else {
+    output << "BASE " << std::setprecision(17) << model.base_scores.front() << '\n';
+  }
   output << "DICTIONARY " << model.dictionary.generation() << '\n';
   for (const auto& feature : model.dictionary.entries())
     output << "FEATURE " << feature.id << ' ' << feature.name << ' ' << (feature.kind == FeatureKind::Numeric ? "NUM" : "CAT") << ' ' << (feature.aliases.empty() ? "-" : join(feature.aliases, ',')) << '\n';
   for (const auto& tree : model.trees) {
-    output << "TREE " << tree.name << ' ' << tree.group << ' ' << std::setprecision(17) << tree.weight << '\n';
+    if (model.format_version == 3)
+      output << "TREE " << tree.name << ' ' << tree.group << ' ' << join_dimensions(tree.dimensions) << ' ' << std::setprecision(17) << tree.weight << '\n';
+    else
+      output << "TREE " << tree.name << ' ' << tree.group << ' ' << std::setprecision(17) << tree.weight << '\n';
     for (const auto& node : tree.nodes) {
-      if (node.leaf) output << "LEAF " << node.source_id << ' ' << std::setprecision(17) << node.leaf_value << '\n';
+      if (node.leaf) {
+        if (model.format_version == 3) output << "LEAF " << node.source_id << ' ' << join_values(node.leaf_values) << '\n';
+        else output << "LEAF " << node.source_id << ' ' << std::setprecision(17) << node.leaf_values.front() << '\n';
+      }
       else if (model.format_version == 1)
         output << "NODE " << node.source_id << " NUM " << node.feature_id << ' ' << std::setprecision(17) << node.threshold << ' ' << node.left << ' ' << node.right << '\n';
       else

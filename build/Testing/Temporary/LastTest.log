@@ -1,0 +1,19 @@
+Start testing: Dec 04 18:46 UTC
+----------------------------------------------------------
+1/1 Testing: treecaliper_tests
+1/1 Test: treecaliper_tests
+Command: "/workspace/76-treecaliper-08/build/treecaliper_tests"
+Directory: /workspace/76-treecaliper-08/build
+"treecaliper_tests" start time: Dec 04 18:46 UTC
+Output:
+----------------------------------------------------------
+all TreeCaliper tests passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_tests" end time: Dec 04 18:46 UTC
+"treecaliper_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 04 18:46 UTC

@@ -29,7 +29,13 @@ int main(int argc, char** argv) try {
   if (command == "inspect") {
     std::cout << "revision=" << compiled.revision << " fingerprint=" << compiled.fingerprint
               << " dictionary_generation=" << compiled.dictionary_generation
-              << " features=" << compiled.dictionary.entries().size() << " trees=" << compiled.trees.size() << '\n';
+              << " features=" << compiled.dictionary.entries().size() << " trees=" << compiled.trees.size()
+              << " dimensions=" << compiled.dimensions();
+    if (!compiled.targets.empty()) {
+      std::cout << " targets=";
+      for (std::size_t i = 0; i < compiled.targets.size(); ++i) { if (i) std::cout << ','; std::cout << compiled.targets[i]; }
+    }
+    std::cout << '\n';
     return 0;
   }
   if (argc < 4) { usage(); return 2; }
@@ -37,13 +43,31 @@ int main(int argc, char** argv) try {
   Predictor predictor(compiled);
   const auto prediction = predictor.predict(row);
   if (command == "score") {
-    std::cout << std::setprecision(17) << prediction.score << '\n';
-    for (const auto& tree : prediction.trees) std::cout << tree.tree << '\t' << tree.leaf_id << '\t' << tree.contribution << '\n';
+    if (prediction.scalar()) {
+      std::cout << std::setprecision(17) << prediction.score() << '\n';
+      for (const auto& tree : prediction.trees)
+        std::cout << tree.tree << '\t' << tree.leaf_id << '\t' << tree.contributions.front() << '\n';
+    } else {
+      std::cout << std::setprecision(17);
+      for (std::size_t dimension = 0; dimension < prediction.scores.size(); ++dimension)
+        std::cout << prediction.targets[dimension] << '\t' << prediction.scores[dimension] << '\n';
+      for (const auto& tree : prediction.trees) {
+        std::cout << tree.tree << '\t' << tree.leaf_id;
+        for (std::size_t dimension = 0; dimension < tree.contributions.size(); ++dimension)
+          std::cout << '\t' << tree.contributions[dimension];
+        std::cout << '\n';
+      }
+    }
   } else if (command == "explain") write_evidence(make_evidence(prediction), std::cout);
   else if (command == "compare") {
     const auto reference = ReferenceEvaluator(source).evaluate(row);
     const auto difference = compare_predictions(prediction, reference);
-    std::cout << (difference.equal ? "MATCH" : "MISMATCH") << " delta=" << std::setprecision(17) << difference.score_delta << '\n';
+    std::cout << (difference.equal ? "MATCH" : "MISMATCH") << " delta=";
+    for (std::size_t dimension = 0; dimension < difference.score_delta.size(); ++dimension) {
+      if (dimension) std::cout << ',';
+      std::cout << std::setprecision(17) << difference.score_delta[dimension];
+    }
+    std::cout << '\n';
     for (const auto& problem : difference.problems) std::cout << problem << '\n';
     return difference.equal ? 0 : 1;
   } else { usage(); return 2; }

@@ -17,7 +17,8 @@ class ReferenceEvaluator {
 
 struct Difference {
   bool equal{false};
-  double score_delta{};
+  // Signed per-dimension delta (compiled - reference), in declared target order.
+  std::vector<double> score_delta;
   std::vector<std::string> problems;
 };
 

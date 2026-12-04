@@ -41,7 +41,9 @@ class FeatureDictionary {
 struct Node {
   std::uint32_t source_id{};
   bool leaf{false};
-  double leaf_value{};
+  // A leaf carries exactly one value per vector dimension; scalar models keep
+  // a single value so the legacy format round-trips unchanged.
+  std::vector<double> leaf_values;
   SplitKind split{SplitKind::NumericLessEqual};
   std::uint32_t feature_id{};
   double threshold{};
@@ -54,6 +56,8 @@ struct Node {
 struct Tree {
   std::string name;
   std::string group;
+  // A tree may contribute to only a subset of the declared dimensions.
+  std::vector<std::uint32_t> dimensions;
   double weight{1.0};
   std::vector<Node> nodes;
 };
@@ -61,10 +65,25 @@ struct Tree {
 struct Ensemble {
   std::uint32_t format_version{2};
   std::string revision{"unversioned"};
-  double base_score{};
+  // Declared dimension names in canonical output order. Empty means the
+  // implicit single dimension of a scalar (v1/v2) model.
+  std::vector<std::string> targets;
+  // One base score per declared target; empty means a single implicit target.
+  std::vector<double> base_scores;
   FeatureDictionary dictionary;
   std::vector<Tree> trees;
   void validate() const;
+  // Resolved dimension count: targets.size(), or 1 for a scalar model.
+  std::size_t dimensions() const noexcept { return targets.empty() ? 1 : targets.size(); }
+  // Resolved base value for a dimension; a scalar model with no BASE line
+  // keeps the legacy implicit zero.
+  double base_value(std::size_t dimension) const {
+    if (base_scores.empty()) {
+      if (dimension != 0) throw std::out_of_range("base vector is empty");
+      return 0.0;
+    }
+    return base_scores.at(dimension);
+  }
 };
 
 Ensemble parse_model(std::istream& input);

@@ -9,7 +9,7 @@ namespace treecaliper {
 struct CompiledNode {
   std::uint32_t source_id{};
   bool leaf{false};
-  double leaf_value{};
+  std::vector<double> leaf_values;
   SplitKind split{SplitKind::NumericLessEqual};
   std::uint32_t feature_id{};
   double threshold{};
@@ -22,6 +22,7 @@ struct CompiledNode {
 struct CompiledTree {
   std::string name;
   std::string group;
+  std::vector<std::uint32_t> dimensions;
   double weight{1.0};
   std::vector<CompiledNode> nodes;
 };
@@ -30,9 +31,12 @@ struct CompiledModel {
   std::string fingerprint;
   std::string revision;
   std::uint64_t dictionary_generation{};
-  double base_score{};
+  // One slot per declared target; a scalar model keeps a single slot.
+  std::vector<std::string> targets;
+  std::vector<double> base_scores;
   std::vector<CompiledTree> trees;
   FeatureDictionary dictionary;
+  std::size_t dimensions() const noexcept { return targets.empty() ? 1 : targets.size(); }
 };
 
 class Compiler {

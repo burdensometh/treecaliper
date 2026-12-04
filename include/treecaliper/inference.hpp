@@ -21,9 +21,13 @@ struct PathStep {
 struct TreeContribution {
   std::string tree;
   std::string group;
-  double leaf_value{};
+  std::vector<std::uint32_t> dimensions;
+  // The full leaf vector and per-dimension contribution, indexed by the
+  // model's declared target order. Dimensions the tree does not own are
+  // neutral (leaf 0, contribution 0) so callers can slice by index.
+  std::vector<double> leaf_values;
+  std::vector<double> contributions;
   double weight{};
-  double contribution{};
   std::uint32_t leaf_id{};
   std::vector<PathStep> path;
 };
@@ -32,9 +36,18 @@ struct Prediction {
   std::string row_key;
   std::string revision;
   std::string fingerprint;
-  double base_score{};
-  double score{};
+  std::vector<std::string> targets;
+  std::vector<double> base_scores;
+  // Per-dimension totals in declared target order; the scalar legacy view of
+  // each is also available through score()/score(dimension).
+  std::vector<double> scores;
   std::vector<TreeContribution> trees;
+  // Scalar view: returns the total for dimension 0 (the legacy score).
+  double score() const { return scores.empty() ? 0.0 : scores.front(); }
+  double score(std::size_t dimension) const { return scores.at(dimension); }
+  double base_score() const { return base_scores.empty() ? 0.0 : base_scores.front(); }
+  std::size_t dimensions() const noexcept { return scores.empty() ? 1 : scores.size(); }
+  bool scalar() const noexcept { return targets.empty(); }
 };
 
 struct PredictOptions {

@@ -34,7 +34,8 @@ CompiledModel Compiler::compile(const Ensemble& model) const {
   result.fingerprint = semantic_fingerprint(model);
   result.revision = model.revision;
   result.dictionary_generation = model.dictionary.generation();
-  result.base_score = model.base_score;
+  result.base_scores = model.base_scores;
+  result.targets = model.targets;
   result.dictionary = model.dictionary;
   result.trees.reserve(model.trees.size());
   for (const auto& tree : model.trees) {
@@ -42,10 +43,10 @@ CompiledModel Compiler::compile(const Ensemble& model) const {
     visit(tree, 0, state);
     if (std::any_of(state.begin(), state.end(), [](unsigned char value) { return value == 0; }))
       throw std::invalid_argument("tree " + tree.name + " has unreachable nodes");
-    CompiledTree compiled{tree.name, tree.group, tree.weight, {}};
+    CompiledTree compiled{tree.name, tree.group, tree.dimensions, tree.weight, {}};
     compiled.nodes.reserve(tree.nodes.size());
     for (const auto& node : tree.nodes) {
-      CompiledNode target{node.source_id, node.leaf, node.leaf_value, node.split,
+      CompiledNode target{node.source_id, node.leaf, node.leaf_values, node.split,
                           node.feature_id, node.threshold, node.categories,
                           node.missing, node.left, node.right};
       if (target.split == SplitKind::CategoryIn) {

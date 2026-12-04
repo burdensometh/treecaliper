@@ -7,11 +7,15 @@
 namespace treecaliper {
 
 struct PathEvidence {
-  std::uint32_t version{2};
+  // v3 evidence carries the per-dimension view; v2 evidence is the legacy
+  // scalar encoding the runtime still accepts for backwards compatibility.
+  std::uint32_t version{3};
   std::string row_key;
   std::string model_fingerprint;
   std::string revision;
-  double score{};
+  std::vector<std::string> targets;
+  std::vector<double> base_scores;
+  std::vector<double> scores;
   std::vector<TreeContribution> trees;
   std::string digest;
 };

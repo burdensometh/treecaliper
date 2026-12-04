@@ -1,0 +1,23 @@
+TREECALIPER 3
+REVISION demo-v3
+TARGETS risk,comfort,stability
+BASE 0,0.5,-1
+DICTIONARY 9
+FEATURE 10 temperature NUM temp
+FEATURE 20 country CAT nation
+FEATURE 30 pressure NUM -
+TREE numeric primary 0,2 1.5
+NODE 0 NUM 10 0 LEFT 1 2 END
+LEAF 1 0.8,0,0.1
+LEAF 2 -0.3,0,0.5
+ENDTREE
+TREE category primary 1 0.5
+NODE 0 CAT 20 1,3 RIGHT 1 2 END
+LEAF 1 0,1.2,0
+LEAF 2 0,-0.4,0
+ENDTREE
+TREE pressure safety 0,1 2
+NODE 0 NUM 30 5 RIGHT 1 2 END
+LEAF 1 0.25,0,0
+LEAF 2 -0.5,0.3,0
+ENDTREE
