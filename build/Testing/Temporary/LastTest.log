@@ -1,0 +1,35 @@
+Start testing: Dec 04 19:51 UTC
+----------------------------------------------------------
+1/2 Testing: treecaliper_tests
+1/2 Test: treecaliper_tests
+Command: "/workspace/76-treecaliper-A03/build/treecaliper_tests"
+Directory: /workspace/76-treecaliper-A03/build
+"treecaliper_tests" start time: Dec 04 19:51 UTC
+Output:
+----------------------------------------------------------
+all TreeCaliper tests passed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_tests" end time: Dec 04 19:51 UTC
+"treecaliper_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/2 Testing: treecaliper_caliper_tests
+2/2 Test: treecaliper_caliper_tests
+Command: "/workspace/76-treecaliper-A03/build/treecaliper_caliper_tests"
+Directory: /workspace/76-treecaliper-A03/build
+"treecaliper_caliper_tests" start time: Dec 04 19:51 UTC
+Output:
+----------------------------------------------------------
+all TreeCaliper caliper tests passed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_caliper_tests" end time: Dec 04 19:51 UTC
+"treecaliper_caliper_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 04 19:51 UTC
