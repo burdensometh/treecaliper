@@ -14,7 +14,7 @@ using namespace treecaliper;
 
 namespace {
 void usage() {
-  std::cerr << "usage:\n  treecaliper_cli inspect MODEL\n  treecaliper_cli score MODEL ROW...\n  treecaliper_cli explain MODEL ROW...\n  treecaliper_cli compare MODEL ROW...\n";
+  std::cerr << "usage:\n  treecaliper_cli inspect MODEL\n  treecaliper_cli score MODEL ROW...\n  treecaliper_cli explain MODEL ROW...\n  treecaliper_cli attest MODEL ROW...\n  treecaliper_cli compare MODEL ROW...\n";
 }
 std::string row_text(int argc, char** argv, int start) {
   std::ostringstream out; for (int i = start; i < argc; ++i) { if (i != start) out << ' '; out << argv[i]; } return out.str();
@@ -40,6 +40,7 @@ int main(int argc, char** argv) try {
     std::cout << std::setprecision(17) << prediction.score << '\n';
     for (const auto& tree : prediction.trees) std::cout << tree.tree << '\t' << tree.leaf_id << '\t' << tree.contribution << '\n';
   } else if (command == "explain") write_evidence(make_evidence(prediction), std::cout);
+  else if (command == "attest") write_predicate_evidence(make_predicate_evidence(prediction), std::cout);
   else if (command == "compare") {
     const auto reference = ReferenceEvaluator(source).evaluate(row);
     const auto difference = compare_predictions(prediction, reference);
