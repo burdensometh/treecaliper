@@ -1,10 +1,22 @@
 #include "treecaliper/inference.hpp"
+#include "thread_pool.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <exception>
+#include <future>
+#include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace treecaliper {
 namespace {
+
+// Below this many selected trees the parallel machinery costs more than the
+// tree evaluation it saves; such calls stay on the serial path. An explicit
+// PredictOptions::worker_threads > 1 bypasses the threshold so callers (and
+// deterministic multi-thread checks) can force the parallel path on any model.
+constexpr std::size_t kParallelMinTrees = 16;
 
 bool decide(const CompiledNode& node, const FeatureValue* value, PathStep& step) {
   step.node_id = node.source_id;
@@ -48,24 +60,78 @@ TreeContribution run_tree(const CompiledTree& tree, const SparseRow& row, bool c
 
 }  // namespace
 
-Predictor::Predictor(CompiledModel model) : model_(std::move(model)) {}
+Predictor::Predictor(CompiledModel model, std::size_t worker_threads)
+    : model_(std::move(model)), default_workers_(worker_threads) {}
 
 Prediction Predictor::predict(const SparseRow& row, const PredictOptions& options) const {
   Prediction result;
   result.row_key = row.key(); result.revision = model_.revision; result.fingerprint = model_.fingerprint;
   result.base_score = model_.base_score;
-  double sum = model_.base_score;
-  double compensation = 0.0;
-  for (const auto& tree : model_.trees) {
-    if (options.group && tree.group != *options.group) continue;
-    auto value = run_tree(tree, row, options.capture_path);
-    const double adjusted = value.contribution - compensation;
-    const double next = sum + adjusted;
-    compensation = (next - sum) - adjusted;
-    sum = next;
-    result.trees.push_back(std::move(value));
+
+  // Deterministic output order: the selected trees are the model's trees in
+  // their stored order, with group filtering applied by a stable scan. Every
+  // worker writes its own slot; nothing here depends on completion order.
+  std::vector<std::size_t> order;
+  order.reserve(model_.trees.size());
+  for (std::size_t i = 0; i < model_.trees.size(); ++i) {
+    if (!options.group || model_.trees[i].group == *options.group) order.push_back(i);
   }
-  result.score = sum;
+  const std::size_t tree_count = order.size();
+  result.trees.resize(tree_count);
+
+  const std::size_t requested = options.worker_threads;
+  const bool explicit_parallel = requested >= 2;
+  std::size_t resolved = requested;
+  if (resolved == 0) resolved = default_workers_;
+  if (resolved == 0) resolved = detail::environment_workers();
+  const std::size_t workers =
+      tree_count == 0 ? 1 : detail::clamp_workers(resolved, tree_count);
+  const bool use_parallel = tree_count > 0 && workers >= 2 &&
+                            (explicit_parallel || tree_count >= kParallelMinTrees);
+
+  if (!use_parallel) {
+    for (std::size_t slot = 0; slot < tree_count; ++slot)
+      result.trees[slot] = run_tree(model_.trees[order[slot]], row, options.capture_path);
+  } else {
+    // Dynamic parallel-for over the ordered slots: `workers` worker jobs pull
+    // the next slot from an atomic cursor, so heterogeneous tree costs balance
+    // themselves instead of leaving one chunk with all the deep trees. Every
+    // slot is written by exactly one job into its own vector element; the
+    // packaged tasks capture any throwing tree evaluator and the drain below
+    // rethrows the first failure, so an anomalous tree fails the whole row
+    // instead of producing a partial Prediction.
+    auto& pool = detail::process_pool();
+    std::atomic<std::size_t> next_slot{0};
+    std::vector<std::future<void>> futures;
+    futures.reserve(workers);
+    for (std::size_t worker = 0; worker < workers; ++worker) {
+      futures.push_back(pool.submit([&]() {
+        for (;;) {
+          const std::size_t slot = next_slot.fetch_add(1, std::memory_order_relaxed);
+          if (slot >= tree_count) break;
+          result.trees[slot] = run_tree(model_.trees[order[slot]], row, options.capture_path);
+        }
+      }));
+    }
+    std::exception_ptr failure;
+    for (std::future<void>& future : futures) {
+      try {
+        future.get();
+      } catch (...) {
+        if (!failure) failure = std::current_exception();
+      }
+    }
+    if (failure) std::rethrow_exception(failure);
+  }
+
+  // Fixed-order reduction. This is the same ordered long-double accumulation
+  // the structurally independent ReferenceEvaluator performs, so the total is
+  // bit-stable across worker counts and completion orders and agrees with the
+  // sequential reference even when large leaf scores cancel.
+  long double total = static_cast<long double>(result.base_score);
+  for (const TreeContribution& contribution : result.trees)
+    total += static_cast<long double>(contribution.contribution);
+  result.score = static_cast<double>(total);
   return result;
 }
 

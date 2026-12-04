@@ -1,0 +1,10 @@
+WORKLOAD mode=synth revision=representative-seed-20261204 trees=640 (cancel=256, deep=256x64, bush=128x4) rows=24 seed=20261204 threads=1,2,4,8
+MATRIX synth threads=1 best_ms=27.112 checksum=480.31710677173288104 speedup_vs_t1=1.000 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX synth threads=2 best_ms=13.074 checksum=480.31710677173288104 speedup_vs_t1=2.074 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX synth threads=4 best_ms=9.523 checksum=480.31710677173288104 speedup_vs_t1=2.847 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX synth threads=8 best_ms=7.919 checksum=480.31710677173288104 speedup_vs_t1=3.424 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+DETAIL cancel-row score=43.28131146772945215 digest=fnv1a64:24eb7937e77e4df8
+DETERMINISM ok worker_counts=4 rows=24 (bit-identical totals, model-ordered contributions, byte-identical evidence)
+REFERENCE ok (independent sequential ReferenceEvaluator, tolerance 1e-12)
+EVIDENCE ok (digest and replay verification)
+WORKLOAD synth RESULT ok

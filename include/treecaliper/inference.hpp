@@ -1,6 +1,7 @@
 #pragma once
 #include "treecaliper/compiled.hpp"
 #include "treecaliper/feature.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -40,17 +41,28 @@ struct Prediction {
 struct PredictOptions {
   bool capture_path{true};
   std::optional<std::string> group;
+  // Number of worker threads used to evaluate the ensemble's trees in
+  // parallel. 0 selects the predictor default, then the
+  // TREECALIPER_WORKERS / TREECALIPER_THREADS / OMP_NUM_THREADS environment
+  // variables, then hardware concurrency. A value of 1 forces serial
+  // evaluation. Results are always assembled in model order and reduced in a
+  // fixed order, so this setting never changes the score, contribution order
+  // or evidence bytes.
+  std::size_t worker_threads{0};
 };
 
 class Predictor {
  public:
-  explicit Predictor(CompiledModel model);
+  // worker_threads is the default parallelism for predictions made with
+  // PredictOptions::worker_threads == 0 (0 = environment/hardware auto).
+  explicit Predictor(CompiledModel model, std::size_t worker_threads = 0);
   const CompiledModel& model() const noexcept { return model_; }
   Prediction predict(const SparseRow& row, const PredictOptions& options = {}) const;
   std::vector<Prediction> predict_batch(const std::vector<SparseRow>& rows,
                                         const PredictOptions& options = {}) const;
  private:
   CompiledModel model_;
+  std::size_t default_workers_{0};
 };
 
 }  // namespace treecaliper

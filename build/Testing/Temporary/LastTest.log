@@ -1,0 +1,82 @@
+Start testing: Dec 04 18:03 UTC
+----------------------------------------------------------
+1/4 Testing: treecaliper_tests
+1/4 Test: treecaliper_tests
+Command: "/workspace/76-treecaliper-04/build/treecaliper_tests"
+Directory: /workspace/76-treecaliper-04/build
+"treecaliper_tests" start time: Dec 04 18:03 UTC
+Output:
+----------------------------------------------------------
+all TreeCaliper tests passed
+<end of output>
+Test time =   1.08 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_tests" end time: Dec 04 18:03 UTC
+"treecaliper_tests" time elapsed: 00:00:01
+----------------------------------------------------------
+
+2/4 Testing: treecaliper_legacy_workload
+2/4 Test: treecaliper_legacy_workload
+Command: "/workspace/76-treecaliper-04/build/treecaliper_workload" "/workspace/76-treecaliper-04/fixtures/models/mixed-v2.tcm"
+Directory: /workspace/76-treecaliper-04/build
+"treecaliper_legacy_workload" start time: Dec 04 18:03 UTC
+Output:
+----------------------------------------------------------
+rows=100000 elapsed_ms=73 checksum=23798 reference_samples=101
+<end of output>
+Test time =   0.16 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_legacy_workload" end time: Dec 04 18:03 UTC
+"treecaliper_legacy_workload" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/4 Testing: treecaliper_parallel_workload
+3/4 Test: treecaliper_parallel_workload
+Command: "/workspace/76-treecaliper-04/build/treecaliper_workload" "parallel" "/workspace/76-treecaliper-04/fixtures/models/representative-large.tcm" "rows=8" "repeats=1" "threads=1,2,4"
+Directory: /workspace/76-treecaliper-04/build
+"treecaliper_parallel_workload" start time: Dec 04 18:03 UTC
+Output:
+----------------------------------------------------------
+WORKLOAD mode=parallel model=/workspace/76-treecaliper-04/fixtures/models/representative-large.tcm revision=representative-seed-20261204 trees=640 features=6 rows=8 seed=20261204
+MATRIX parallel threads=1 best_ms=8.819 checksum=92.03746908706199292 speedup_vs_t1=1.000 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX parallel threads=2 best_ms=4.613 checksum=92.03746908706199292 speedup_vs_t1=1.912 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX parallel threads=4 best_ms=5.116 checksum=92.03746908706199292 speedup_vs_t1=1.724 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+DETERMINISM ok worker_counts=3 rows=8 (bit-identical totals, model-ordered contributions, byte-identical evidence)
+REFERENCE ok (independent sequential ReferenceEvaluator, tolerance 1e-12)
+EVIDENCE ok (digest and replay verification)
+WORKLOAD parallel RESULT ok
+<end of output>
+Test time =   1.88 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_parallel_workload" end time: Dec 04 18:03 UTC
+"treecaliper_parallel_workload" time elapsed: 00:00:01
+----------------------------------------------------------
+
+4/4 Testing: treecaliper_synth_workload
+4/4 Test: treecaliper_synth_workload
+Command: "/workspace/76-treecaliper-04/build/treecaliper_workload" "synth" "rows=6" "repeats=1" "threads=1,2,4" "cancel_pairs=32" "deep_trees=48" "deep_depth=32" "bush_trees=16" "bush_levels=3"
+Directory: /workspace/76-treecaliper-04/build
+"treecaliper_synth_workload" start time: Dec 04 18:03 UTC
+Output:
+----------------------------------------------------------
+WORKLOAD mode=synth revision=representative-seed-20261204 trees=128 (cancel=64, deep=48x32, bush=16x3) rows=6 seed=20261204 threads=1,2,4
+MATRIX synth threads=1 best_ms=0.408 checksum=49.11936316994938778 speedup_vs_t1=1.000 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX synth threads=2 best_ms=0.469 checksum=49.11936316994938778 speedup_vs_t1=0.871 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+MATRIX synth threads=4 best_ms=0.439 checksum=49.11936316994938778 speedup_vs_t1=0.930 ref_mismatches=0 max_score_delta=0.000 evidence_invalid=0
+DETAIL cancel-row score=17.03901066799920372 digest=fnv1a64:64a410d87314a5c8
+DETERMINISM ok worker_counts=3 rows=6 (bit-identical totals, model-ordered contributions, byte-identical evidence)
+REFERENCE ok (independent sequential ReferenceEvaluator, tolerance 1e-12)
+EVIDENCE ok (digest and replay verification)
+WORKLOAD synth RESULT ok
+<end of output>
+Test time =   0.14 sec
+----------------------------------------------------------
+Test Passed.
+"treecaliper_synth_workload" end time: Dec 04 18:03 UTC
+"treecaliper_synth_workload" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 04 18:03 UTC

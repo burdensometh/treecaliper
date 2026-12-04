@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/treecaliper_tests.dir/tests/test_main.cpp.o -o treecaliper_tests  libtreecaliper.a 

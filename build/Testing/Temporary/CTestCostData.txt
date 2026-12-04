@@ -1,0 +1,5 @@
+treecaliper_tests 7 0.153742
+treecaliper_legacy_workload 4 0.0389614
+treecaliper_parallel_workload 4 0.471127
+treecaliper_synth_workload 4 0.034674
+---
